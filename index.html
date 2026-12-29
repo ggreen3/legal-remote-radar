@@ -366,20 +366,20 @@
       state.jobs = allJobs;
       const s = seenSet();
       const fresh = allJobs.filter(j=>!s.has(String(j.id)));
+      const okCount = state.sourceMeta.filter(m=>m.ok).length;
+      state.fails = okCount===0 ? state.fails+1 : 0;
+      if(okCount===0){ setStatus('err','Check failed'); $('feedBody').innerHTML = `<div class="error"><h4>Couldn’t reach job sources</h4><p>All sources failed (network/CORS/adblock). Disable blockers for this page and try again.</p><p style="margin-top:8px;color:#94A3B8">Details: ${esc(state.sourceMeta.map(m=>m.name+': '+(m.err||'failed')).join(' | '))}</p></div>`; renderSourceStatus(); updateMeta(); btn.disabled=false; return; }
       if(!state.seeded){
         for(const j of allJobs){ s.add(String(j.id)); state.seen[String(j.id)] = new Date().toISOString(); }
         state.seenIds = Array.from(s); state.seeded=true; state.newJobs=[]; saveSeen();
-        state.lastCheck = new Date().toISOString(); state.fails=0; setStatus('ok','Monitoring');
-        $('feedBody').innerHTML = `<div class="empty"><h4>Baseline saved</h4><p>Indexed ${allJobs.length} legal/remote roles across ${state.sourceMeta.filter(m=>m.ok).length} sources. Turn on auto-check and we’ll surface only roles that appear after this moment.</p></div>`;
+        state.lastCheck = new Date().toISOString(); setStatus('ok','Monitoring');
+        $('feedBody').innerHTML = `<div class="empty"><h4>Baseline saved</h4><p>Indexed ${allJobs.length} legal/remote roles across ${okCount} sources. Turn on auto-check and we’ll surface only roles that appear after this moment.</p></div>`;
         renderSourceStatus(); updateMeta(); btn.disabled=false; return;
       }
       for(const j of fresh){ s.add(String(j.id)); state.seen[String(j.id)] = new Date().toISOString(); }
       if(fresh.length){ state.seenIds = Array.from(s); saveSeen(); const existing=new Set(state.newJobs.map(j=>String(j.id))); state.newJobs=[...fresh.filter(j=>!existing.has(String(j.id))), ...state.newJobs].slice(0,300); notifyNew(fresh); }
       state.lastCheck = new Date().toISOString();
-      const okCount = state.sourceMeta.filter(m=>m.ok).length;
-      state.fails = okCount===0 ? state.fails+1 : 0;
-      setStatus(okCount===0?'err':'ok', okCount===0?'Check failed':'Monitoring');
-      if(okCount===0){ $('feedBody').innerHTML = `<div class="error"><h4>Couldn’t reach job sources</h4><p>All sources failed (network/CORS/adblock). Disable blockers for this page and try again.</p><p style="margin-top:8px;color:#94A3B8">Details: ${esc(state.sourceMeta.map(m=>m.name+': '+(m.err||'failed')).join(' | '))}</p></div>`; renderSourceStatus(); updateMeta(); btn.disabled=false; return; }
+      setStatus('ok','Monitoring');
       render();
       btn.disabled=false;
     }
