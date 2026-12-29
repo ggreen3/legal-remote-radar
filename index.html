@@ -212,7 +212,7 @@
     async function fetchRemotive(q){
       const url = 'https://remotive.com/api/remote-jobs?search=' + encodeURIComponent(q||'legal') + '&limit=25';
       const d = await fetchJSON(url, {headers:{'accept':'application/json'}});
-      const jobs = (d.jobs||[]).filter(j=>LEGAL_RE.test((j.title||'')+' '+(j.category||'')+' '+(j.tags||[]).join(' '))).map(j=>normJob({
+      const jobs = (d.jobs||[]).filter(j=>LEGAL_RE.test((j.title||'')+' '+(j.category||'')+' '+(j.tags||[]).join(' ')+' '+(j.description||''))).map(j=>normJob({
         source:'Remotive', title:j.title, company:j.company_name, location:j.candidate_required_location||'Remote', type:j.job_type||'', url:j.url, date:j.publication_date, tags:(j.tags||[]).slice(0,4), category:j.category||'Legal', salary:j.salary||''
       }));
       return {jobs, meta:sourceOk('Remotive', jobs.length)};
@@ -220,7 +220,7 @@
     async function fetchJobicy(q){
       const url='https://jobicy.com/api/v2/remote-jobs?count=30&tag=legal';
       const d = await fetchJSON(url,{headers:{'accept':'application/json'}});
-      const jobs=(d.jobs||[]).filter(j=>{const hay=(j.jobTitle||'')+' '+(j.jobIndustry||[]).join(' ')+' '+(j.jobType||[]).join(' '); return LEGAL_RE.test(hay) || /legal/i.test(q||'legal');}).map(j=>normJob({
+      const jobs=(d.jobs||[]).map(j=>normJob({
         source:'Jobicy', title:j.jobTitle, company:j.companyName, location:(j.jobGeo||'Remote'), type:(j.jobType||[]).join(', '), url:j.url, date:j.pubDate, tags:(j.jobIndustry||[]).slice(0,4), category:'Legal', salary:''
       }));
       return {jobs, meta:sourceOk('Jobicy', jobs.length)};
@@ -228,8 +228,8 @@
     async function fetchRemoteOK(q){
       const d = await fetchJSON('https://remoteok.com/api?tag=legal',{headers:{'accept':'application/json'}});
       const arr = Array.isArray(d)?d.filter(x=>x&&x.id):[];
-      const jobs = arr.filter(j=>LEGAL_RE.test((j.position||'')+' '+(j.tags||[]).join(' '))).map(j=>normJob({
-        source:'RemoteOK', title:j.position, company:j.company, location:j.location||'Remote', type:'', url:j.url||j.apply_url, date:j.date, tags:(j.tags||[]).slice(0,5), category:'Legal', salary:j.salary||''
+      const jobs = arr.map(j=>normJob({
+        source:'RemoteOK', title:j.position, company:j.company, location:j.location||'Remote', type:(j.tags||[]).some(t=>/contract|freelance|intern|part/.test(String(t).toLowerCase()))?'contract':'', url:j.url||j.apply_url, date:j.date, tags:(j.tags||[]).slice(0,5), category:'Legal', salary:j.salary||''
       }));
       return {jobs, meta:sourceOk('RemoteOK', jobs.length)};
     }
@@ -359,7 +359,7 @@
       const okCount = state.sourceMeta.filter(m=>m.ok).length;
       state.fails = okCount===0 ? state.fails+1 : 0;
       setStatus(okCount===0?'err':'ok', okCount===0?'Check failed':'Monitoring');
-      if(okCount===0){ $('feedBody').innerHTML = `<div class="error"><h4>Couldn’t reach job sources</h4><p>All sources failed (network/CORS/adblock). Disable blockers for this page and try again.</p></div>`; renderSourceStatus(); updateMeta(); btn.disabled=false; return; }
+      if(okCount===0){ $('feedBody').innerHTML = `<div class="error"><h4>Couldn’t reach job sources</h4><p>All sources failed (network/CORS/adblock). Disable blockers for this page and try again.</p><p style="margin-top:8px;color:#94A3B8">Details: ${esc(state.sourceMeta.map(m=>m.name+': '+(m.err||'failed')).join(' | '))}</p></div>`; renderSourceStatus(); updateMeta(); btn.disabled=false; return; }
       render();
       btn.disabled=false;
     }
