@@ -150,6 +150,7 @@
             <button class="btn primary" id="checkBtn">Check now</button>
             <button class="btn" id="autoBtn">Auto-check: Off</button>
             <button class="btn" id="notifyBtn">Enable alerts</button>
+            <button class="btn" id="resetBtn">Reset baseline</button>
           </div>
         </section>
 
@@ -397,6 +398,7 @@
     $('source').addEventListener('change',()=>{ if(state.view==='search') render(); else render(); });
     $('autoBtn').addEventListener('click',()=>{ state.auto=!state.auto; localStorage.setItem(AUTO_KEY,state.auto?'1':'0'); scheduleAuto(); updateMeta(); if(state.auto) scan({silent:true}); });
     $('notifyBtn').addEventListener('click', toggleNotify);
+    $('resetBtn').addEventListener('click', ()=>{ localStorage.removeItem(SEEN_KEY); localStorage.removeItem(SEEN_IDS_KEY); state.seen={}; state.seenIds=[]; state.newJobs=[]; state.seeded=false; $('feedBody').innerHTML='<div class="loading"><h4>Baseline reset</h4><p>Run <strong>Check now</strong> to scan sources and build a fresh baseline.</p></div>'; updateMeta(); });
 
     let deferredPrompt=null;
     window.addEventListener('beforeinstallprompt',(e)=>{ e.preventDefault(); deferredPrompt=e; $('installBtn').style.display='inline-flex'; });
