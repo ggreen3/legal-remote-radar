@@ -218,10 +218,16 @@
       if (LEGAL_RE.test(title||'')) score += 3;
       if (/legal|counsel|paralegal|contract|compliance|regulatory|privacy|policy|governance|ip|litigation/.test((category||'').toLowerCase())) score += 2;
       if (/contract|temporary|freelance|intern|part[- ]time|consultant/.test(hay)) score += 1;
-      if (/engineer|developer|software|sales engineer|account executive|recruiter|designer|nurse|physician|teacher/.test((title||'').toLowerCase()) && !/legal|counsel|contract|compliance|privacy/.test((title||'').toLowerCase())) score -= 4;
+      const titleLower = (title||'').toLowerCase();
+      if (/engineer|developer|software|sales engineer|account executive|recruiter|designer|nurse|physician|teacher|marketing|copywriter/.test(titleLower) && !/legal|counsel|contract|compliance|privacy|regulatory|policy|paralegal|ip |patent|trademark/.test(titleLower)) score -= 4;
       return score;
     }
-    function keepLegal(title, company, category, tags, extra=''){ return legalScore(title,company,category,tags,extra) >= 3; }
+    function keepLegal(title, company, category, tags, extra=''){
+      const s = legalScore(title,company,category,tags,extra);
+      const hay = ((title||'')+' '+(category||'')+' '+(tags||[]).join(' ')).toLowerCase();
+      if (/(legal|counsel|paralegal|attorney|lawyer|compliance|regulatory|privacy|contract manager|contracts manager|ip counsel|patent|trademark)/.test(hay)) return s >= 2;
+      return s >= 4;
+    }
 
     async function fetchRemotive(q){
       const url = 'https://remotive.com/api/remote-jobs?search=' + encodeURIComponent(q||'legal contract compliance paralegal counsel') + '&limit=40';
