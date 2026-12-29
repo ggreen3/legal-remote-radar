@@ -209,18 +209,32 @@
     function sourceOk(name,count){ return {name, ok:true, count}; }
     function sourceBad(name,err){ return {name, ok:false, err: String(err&&err.message||err).slice(0,80)}; }
 
+    function legalScore(title, company, category, tags, extra=''){
+      const hay = ((title||'')+' '+(company||'')+' '+(category||'')+' '+(tags||[]).join(' ')+' '+(extra||'')).toLowerCase();
+      let score = 0;
+      const strong = ['legal counsel','general counsel','paralegal','legal assistant','legal researcher','legal analyst','legal operations','contract manager','contracts manager','compliance officer','privacy counsel','regulatory counsel','corporate counsel','litigation counsel','immigration paralegal','trademark','patent','ip counsel','legal intern'];
+      for (const k of strong) if (hay.includes(k)) score += 5;
+      if (LEGAL_RE.test((title||'')+' '+(category||'')+' '+(tags||[]).join(' '))) score += 3;
+      if (LEGAL_RE.test(title||'')) score += 3;
+      if (/legal|counsel|paralegal|contract|compliance|regulatory|privacy|policy|governance|ip|litigation/.test((category||'').toLowerCase())) score += 2;
+      if (/contract|temporary|freelance|intern|part[- ]time|consultant/.test(hay)) score += 1;
+      if (/engineer|developer|software|sales engineer|account executive|recruiter|designer|nurse|physician|teacher/.test((title||'').toLowerCase()) && !/legal|counsel|contract|compliance|privacy/.test((title||'').toLowerCase())) score -= 4;
+      return score;
+    }
+    function keepLegal(title, company, category, tags, extra=''){ return legalScore(title,company,category,tags,extra) >= 3; }
+
     async function fetchRemotive(q){
-      const url = 'https://remotive.com/api/remote-jobs?search=' + encodeURIComponent(q||'legal') + '&limit=25';
+      const url = 'https://remotive.com/api/remote-jobs?search=' + encodeURIComponent(q||'legal contract compliance paralegal counsel') + '&limit=40';
       const d = await fetchJSON(url, {headers:{'accept':'application/json'}});
-      const jobs = (d.jobs||[]).filter(j=>LEGAL_RE.test((j.title||'')+' '+(j.category||'')+' '+(j.tags||[]).join(' ')+' '+(j.description||''))).map(j=>normJob({
+      const jobs = (d.jobs||[]).filter(j=>keepLegal(j.title,j.company_name,j.category,j.tags,'')).map(j=>normJob({
         source:'Remotive', title:j.title, company:j.company_name, location:j.candidate_required_location||'Remote', type:j.job_type||'', url:j.url, date:j.publication_date, tags:(j.tags||[]).slice(0,4), category:j.category||'Legal', salary:j.salary||''
       }));
       return {jobs, meta:sourceOk('Remotive', jobs.length)};
     }
     async function fetchJobicy(q){
-      const url='https://jobicy.com/api/v2/remote-jobs?count=30&tag=legal';
+      const url='https://jobicy.com/api/v2/remote-jobs?count=50&tag=legal';
       const d = await fetchJSON(url,{headers:{'accept':'application/json'}});
-      const jobs=(d.jobs||[]).map(j=>normJob({
+      const jobs=(d.jobs||[]).filter(j=>keepLegal(j.jobTitle,j.companyName,(j.jobIndustry||[]).join(' '), (j.jobIndustry||[]))).map(j=>normJob({
         source:'Jobicy', title:j.jobTitle, company:j.companyName, location:(j.jobGeo||'Remote'), type:(j.jobType||[]).join(', '), url:j.url, date:j.pubDate, tags:(j.jobIndustry||[]).slice(0,4), category:'Legal', salary:''
       }));
       return {jobs, meta:sourceOk('Jobicy', jobs.length)};
@@ -228,31 +242,31 @@
     async function fetchRemoteOK(q){
       const d = await fetchJSON('https://remoteok.com/api?tag=legal',{headers:{'accept':'application/json'}});
       const arr = Array.isArray(d)?d.filter(x=>x&&x.id):[];
-      const jobs = arr.map(j=>normJob({
+      const jobs = arr.filter(j=>keepLegal(j.position,j.company,'Legal',j.tags||[])).map(j=>normJob({
         source:'RemoteOK', title:j.position, company:j.company, location:j.location||'Remote', type:(j.tags||[]).some(t=>/contract|freelance|intern|part/.test(String(t).toLowerCase()))?'contract':'', url:j.url||j.apply_url, date:j.date, tags:(j.tags||[]).slice(0,5), category:'Legal', salary:j.salary||''
       }));
       return {jobs, meta:sourceOk('RemoteOK', jobs.length)};
     }
     async function fetchHimalayas(q){
-      const url='https://himalayas.app/jobs/api?limit=20&q=' + encodeURIComponent((q||'legal contract compliance').slice(0,60));
+      const url='https://himalayas.app/jobs/api?limit=20&q=' + encodeURIComponent((q||'legal contract compliance paralegal counsel').slice(0,60));
       const d = await fetchJSON(url,{headers:{'accept':'application/json'}});
-      const jobs=(d.jobs||[]).filter(j=>LEGAL_RE.test((j.title||'')+' '+(j.categories||[]).join(' ')+' '+(j.companyName||''))).map(j=>normJob({
+      const jobs=(d.jobs||[]).filter(j=>keepLegal(j.title,j.companyName,(j.categories||[]).join(' '),j.categories||[])).map(j=>normJob({
         source:'Himalayas', title:j.title, company:j.companyName, location:(j.locationRestrictions||[]).join(', ')||'Remote', type:j.employmentType||'', url:j.applicationLink||j.url||('https://himalayas.app/jobs/'+j.slug), date:j.pubDate||j.createdAt, tags:(j.categories||[]).slice(0,4), category:'Legal', salary:''
       }));
       return {jobs, meta:sourceOk('Himalayas', jobs.length)};
     }
     async function fetchArbeitnow(q){
       const d = await fetchJSON('https://www.arbeitnow.com/api/job-board-api',{headers:{'accept':'application/json'}});
-      const jobs=(d.data||[]).filter(j=> j.remote && LEGAL_RE.test((j.title||'')+' '+(j.tags||[]).join(' ')+' '+(j.description||''))).map(j=>normJob({
+      const jobs=(d.data||[]).filter(j=> j.remote && keepLegal(j.title,j.company_name,(j.tags||[]).join(' '),j.tags||[])).map(j=>normJob({
         source:'Arbeitnow', title:j.title, company:j.company_name, location:j.location||'Remote', type:(j.tags||[]).includes('contract')?'contract':'', url:j.url, date:j.created_at, tags:(j.tags||[]).slice(0,4), category:'Legal', salary:''
       }));
       return {jobs, meta:sourceOk('Arbeitnow', jobs.length)};
     }
     async function fetchWorkingNomads(q){
-      const body={sort:[{pub_date:{order:'desc'}}],size:40,from:0,track_total_hits:true,query:{bool:{must:[{exists:{field:'pub_date'}},{query_string:{query:(q||'legal contract compliance paralegal counsel attorney researcher "legal assistant"'),fields:['title^2','description','category_name','company','tags'],default_operator:'OR'}}],filter:[]}}};
+      const body={sort:[{pub_date:{order:'desc'}}],size:60,from:0,track_total_hits:true,query:{bool:{must:[{exists:{field:'pub_date'}},{query_string:{query:(q||'legal contract compliance paralegal counsel attorney "legal assistant" "legal researcher" privacy regulatory'),fields:['title^2','description','category_name','company','tags'],default_operator:'OR'}}],filter:[]}}};
       const d = await fetchJSON('https://www.workingnomads.com/jobsapi/_search?_source=title,company,category_name,locations,pub_date,slug,tags,position_type,url', {method:'POST', headers:{'accept':'application/json','content-type':'application/json'}, body: JSON.stringify(body)});
       const hits=(d.hits&&d.hits.hits)||[];
-      const jobs=hits.map(h=>h._source||{}).filter(s=>LEGAL_RE.test((s.title||'')+' '+(s.category_name||'')+' '+(s.tags||[]).join(' ')) || /legal/i.test(s.category_name||'')).map(s=>normJob({
+      const jobs=hits.map(h=>h._source||{}).filter(s=>keepLegal(s.title,s.company,s.category_name,s.tags||[])).map(s=>normJob({
         source:'Working Nomads', title:s.title, company:s.company, location:(s.locations||[]).slice(0,3).join(' / ')||'Remote', type:s.position_type||'', url:s.url || (s.slug?('https://www.workingnomads.com/jobs/'+s.slug):''), date:s.pub_date, tags:(s.tags||[]).slice(0,4), category:s.category_name||'Legal', salary:''
       }));
       return {jobs, meta:sourceOk('Working Nomads', jobs.length)};
